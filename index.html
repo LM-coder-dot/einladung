@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Einladung zur Hochzeit</title>
+<style>
+:root{color-scheme:light;--bg:#e9dccb;--ink:#4a3434;--env:#c49a96;--env2:#cfa7a2;--env3:#ad827f;--paper:#fdf2f2;--seal:#8c2f39}
+html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--ink);font-family:"Iowan Old Style",Palatino,Georgia,serif}
+body{--cw:min(84vw,calc(74vh * .707),440px);--ch:calc(var(--cw) / .707);--ew:min(72vw,460px,70vh);--eh:calc(var(--ew) * .68)}
+#buehne{position:fixed;inset:0}
+.laden *{transition:none!important}
+#himmel{position:fixed;inset:0;width:100%;height:100%;object-fit:cover}
+.c{position:absolute;left:50%;top:50%;translate:-50% -50%}
+.teil{width:var(--ew);height:var(--eh);pointer-events:none;transition:transform 1s ease,opacity 1s,margin .7s ease}
+.teil i{position:absolute;inset:0;display:block}
+#hinten{z-index:1}
+.back{background:var(--env3)}
+#env{z-index:4;border:0;padding:0;background:none;cursor:pointer;pointer-events:auto}
+.pocket{background:var(--env);clip-path:polygon(0 0,50% 54%,100% 0,100% 100%,0 100%)}
+.pocket:after{content:"";position:absolute;inset:0;background:var(--env2);clip-path:polygon(0 100%,50% 46%,100% 100%)}
+#klappe{z-index:5;perspective:1200px}
+#klappe .flap{bottom:42%;background:var(--env2);clip-path:polygon(0 0,100% 0,50% 100%);transform-origin:top;transition:transform .7s ease;filter:brightness(1.07)}
+#siegel{z-index:6}
+.seal{position:absolute;left:50%;top:58%;translate:-50% -50%;width:18%;aspect-ratio:1;border-radius:50%;background:var(--seal);box-shadow:inset 0 0 0 5px #0002,0 2px 6px #0005;color:#f6e3d3;display:grid;place-items:center;font-size:calc(var(--ew) * .075);transition:opacity .3s}
+.open .flap{transform:rotateX(180deg)}
+.open .seal{opacity:0}
+.behind #klappe{z-index:2}
+.open:not(.gone) .c{margin-top:calc(var(--eh) * .4)}
+.gone .teil{transform:translateY(80vh);opacity:0}
+.gone #env{pointer-events:none}
+#card{width:var(--cw);height:var(--ch);z-index:3;perspective:1600px;pointer-events:none;touch-action:none;user-select:none;-webkit-user-select:none;cursor:grab;transition:transform 1s cubic-bezier(.3,.7,.2,1),margin .7s ease}
+.gone #card{z-index:10}
+.ready #card{pointer-events:auto}
+#inner{position:relative;width:100%;height:100%;transform-style:preserve-3d;transition:transform .7s cubic-bezier(.3,.7,.2,1)}
+.face{position:absolute;inset:0;backface-visibility:hidden;-webkit-backface-visibility:hidden;background:var(--paper) center/contain no-repeat;color:#4a3434;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:.8em;font-size:calc(var(--cw) * .05)}
+.face b{font-size:2.3em;font-weight:400;font-style:italic}
+.open .face{box-shadow:0 8px 30px #0004}
+.face.rueck{transform:rotateY(180deg)}
+#hint{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));text-align:center;margin:0;padding:0 16px}
+button:focus-visible,#card:focus-visible{outline:3px solid var(--ink);outline-offset:6px}
+@media(prefers-reduced-motion:reduce){*{transition-duration:.01s!important}}
+</style>
+</head>
+<body class="laden">
+<canvas id="himmel" aria-hidden="true"></canvas>
+<div id="buehne">
+<div id="hinten" class="c teil"><i class="back"></i></div>
+<button id="env" class="c teil"><i class="pocket"></i></button>
+<div id="klappe" class="c teil"><i class="flap"></i></div>
+<div id="siegel" class="c teil"><span class="seal"><svg viewBox="0 0 24 24" width="55%" fill="currentColor" aria-hidden="true"><path d="M12 21C5 15.5 2 12.2 2 8.5A5.2 5.2 0 0 1 12 6a5.2 5.2 0 0 1 10 2.500c0 3.700-3 7-10 12.500z"/></svg></span></div>
+<div id="card" class="c" tabindex="-1" role="button">
+  <div id="inner">
+    <div class="face vorn"><span>Wir heiraten</span><b>Anna &amp; Ben</b><span>12. Juni 2027</span></div>
+    <div class="face rueck"><span>Wir freuen uns auf euch.</span><span>Ort, Uhrzeit und Rückmeldung</span></div>
+  </div>
+</div>
+</div>
+<p id="hint" aria-live="polite"></p>
+<script>
+// Wolkenhimmel: weiches Rauschen in Weiß und Rosa
+(function himmel(){
+  const c=document.getElementById('himmel'), k=420/Math.max(innerWidth,innerHeight);
+  const W=c.width=Math.round(innerWidth*k), H=c.height=Math.round(innerHeight*k);
+  const g=c.getContext('2d'), bild=g.createImageData(W,H);
+  const zufall=(x,y)=>{const n=Math.sin(x*127.1+y*311.7)*43758.5453;return n-Math.floor(n)};
+  const weich=t=>t*t*(3-2*t);
+  const rauschen=(x,y)=>{
+    const i=Math.floor(x), j=Math.floor(y), u=weich(x-i), v=weich(y-j);
+    const a=zufall(i,j), b=zufall(i+1,j), d=zufall(i,j+1), e=zufall(i+1,j+1);
+    return a+(b-a)*u+(d-a)*v+(a-b-d+e)*u*v;
+  };
+  const fbm=(x,y)=>{let s=0,a=.5;for(let o=0;o<6;o++){s+=a*rauschen(x,y);x=x*2+17;y=y*2+9;a/=2}return s};
+  const stufe=(a,b,t)=>weich(Math.min(1,Math.max(0,(t-a)/(b-a))));
+  for(let y=0;y<H;y++) for(let x=0;x<W;x++){
+    const X=x/110, Y=y/110, q=fbm(X+3,Y+7);
+    const dunkel=stufe(.42,.7,fbm(X*.8+11,Y*.8+2));
+    const weiss=stufe(.34,.82,fbm(X+q*1.6,Y+q*1.6));
+    const n=(y*W+x)*4;
+    const beige=[233,220,203], tief=[222,204,185], hell=[245,237,226];
+    for(let f=0;f<3;f++){
+      const m=beige[f]+(tief[f]-beige[f])*dunkel;
+      bild.data[n+f]=m+(hell[f]-m)*weiss*.85;
+    }
+    bild.data[n+3]=255;
+  }
+  g.putImageData(bild,0,0);
+  // feine Glitzerpunkte
+  g.fillStyle='#fff';
+  for(let i=0;i<60;i++){g.globalAlpha=.15+zufall(i,3)*.35;g.beginPath();g.arc(zufall(i,1)*W,zufall(i,2)*H,.4+zufall(i,4)*.7,0,7);g.fill()}
+})();
+// Eigene Kartenbilder eintragen, z. B. 'karten/de-vorne.jpg'. Leer = Platzhalter.
+const KARTEN = { de:{vorn:'',rueck:''}, en:{vorn:'',rueck:''} };
+const TEXTE = {
+  de:{titel:'Einladung zur Hochzeit',auf:'Zum Öffnen antippen',dreh:'Antippen oder wischen zum Umdrehen'},
+  en:{titel:'Wedding invitation',auf:'Tap to open',dreh:'Tap or swipe to turn the card'}
+};
+// Sprache über die Adresse: index.html?lang=en
+const q = new URLSearchParams(location.search).get('lang');
+const lang = Object.hasOwn(TEXTE,q) ? q : 'de';
+const T = TEXTE[lang];
+const $ = s => document.querySelector(s);
+const env=$('#env'), card=$('#card'), inner=$('#inner'), hint=$('#hint'), b=document.body;
+document.documentElement.lang=lang; document.title=T.titel;
+env.setAttribute('aria-label',T.auf); card.setAttribute('aria-label',T.dreh); hint.textContent=T.auf;
+for (const s of ['vorn','rueck']) {
+  const url=KARTEN[lang][s];
+  if (url) { const f=$('.'+s); f.textContent=''; f.style.backgroundImage=`url("${url}")`; }
+}
+// Karte verkleinert in den Umschlag legen
+function imUmschlag(y){
+  const s=env.offsetHeight*.88/card.offsetHeight;
+  card.style.transform=`translateY(${y*env.offsetHeight}px) scale(${s})`;
+}
+imUmschlag(0);
+// Anflug: Bogen von links, Neigen, Ausschaukeln
+async function anflug(){
+  if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    env.disabled=true; hint.textContent='';
+    const bilder=Array.from({length:91},(_,i)=>{
+      const p=i/90, e=1-(1-p)**3, rest=1-p;
+      const x=-(innerWidth/2+env.offsetWidth)*(1-e);
+      const y=innerHeight*(.12*rest**2-.11*Math.sin(Math.PI*e));
+      const r=-24*rest**2+9*Math.sin(3*Math.PI*p)*rest;
+      return {transform:`translate(${x}px,${y}px) rotate(${r}deg) scale(${.6+.4*e})`};
+    });
+    await $('#buehne').animate(bilder,{duration:2200,easing:'linear',fill:'backwards'}).finished;
+    env.disabled=false; hint.textContent=T.auf;
+  }
+}
+anflug();
+// Übergänge erst nach der Startposition einschalten
+requestAnimationFrame(()=>requestAnimationFrame(()=>b.classList.remove('laden')));
+addEventListener('resize',()=>{ if(!b.classList.contains('open')) imUmschlag(0); });
+const warte = ms => new Promise(r=>setTimeout(r,ms));
+env.onclick = async () => {
+  if (b.classList.contains('open')) return;
+  env.disabled=true; hint.textContent='';
+  b.classList.add('open');
+  await warte(700); b.classList.add('behind');
+  imUmschlag(-.95);
+  await warte(1050); b.classList.add('gone');
+  card.style.transform='none';
+  await warte(1000); b.classList.add('ready');
+  card.tabIndex=0; card.focus({preventScroll:true}); hint.textContent=T.dreh;
+};
+// Drehen: tippen, wischen oder ziehen und loslassen
+let winkel=0, start=null;
+const setze = w => inner.style.transform=`rotateY(${w}deg)`;
+const drehe = richtung => setze(winkel += 180*richtung);
+card.onpointerdown = e => {
+  if (e.button) return;
+  start={x:e.clientX,t:e.timeStamp,weit:false};
+  card.setPointerCapture(e.pointerId);
+};
+card.onpointermove = e => {
+  if (!start) return;
+  const dx=e.clientX-start.x;
+  if (Math.abs(dx)>8) start.weit=true;
+  if (start.weit) { inner.style.transition='none'; setze(winkel+Math.max(-180,Math.min(180,dx/card.offsetWidth*180))); }
+};
+card.onpointerup = e => {
+  if (!start) return;
+  const dx=e.clientX-start.x, schnell=Math.abs(dx)/(e.timeStamp-start.t)>.4;
+  inner.style.transition='';
+  if (!start.weit) drehe(1);
+  else if (Math.abs(dx)>card.offsetWidth*.3 || (schnell && Math.abs(dx)>30)) drehe(Math.sign(dx));
+  else setze(winkel);
+  start=null;
+};
+card.onpointercancel = () => { start=null; inner.style.transition=''; setze(winkel); };
+card.onkeydown = e => {
+  if (['Enter',' ','ArrowRight'].includes(e.key)) { e.preventDefault(); drehe(1); }
+  if (e.key==='ArrowLeft') drehe(-1);
+};
+</script>
+</body>
+</html>
