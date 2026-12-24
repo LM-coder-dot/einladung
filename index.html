@@ -40,15 +40,12 @@ body{--cw:min(84vw,calc(74vh * .707),440px);--ch:calc(var(--cw) / .707);--ew:min
 .face.rueck{transform:rotateY(180deg)}
 #hint{position:fixed;left:0;right:0;bottom:calc(14px + env(safe-area-inset-bottom));text-align:center;margin:0;padding:0 16px}
 button:focus-visible,#card:focus-visible{outline:3px solid var(--ink);outline-offset:6px}
-#hint{display:none}
 #buehne{visibility:hidden}
-#env,#card{pointer-events:none!important}
-#card:focus-visible{outline:none}
 #status{position:fixed;left:0;right:0;top:45%;z-index:20;text-align:center;padding:0 24px}
 #spur{position:fixed;inset:0;width:100%;height:100%;fill:none;stroke:#b29370;stroke-width:3;stroke-linecap:round;stroke-dasharray:10 14;pointer-events:none;transition:opacity 1.5s ease}
 .open #spur{opacity:0}
 .face canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
-.scharf{position:fixed;z-index:15;background:var(--paper);box-shadow:0 8px 30px #0004;visibility:hidden}
+.scharf{pointer-events:none;position:fixed;z-index:15;background:var(--paper);box-shadow:0 8px 30px #0004;visibility:hidden}
 .scharf canvas{position:absolute;display:block}
 </style>
 </head>
@@ -104,9 +101,9 @@ button:focus-visible,#card:focus-visible{outline:3px solid var(--ink);outline-of
 })();
 // Link: index.html#hr-SCHLÜSSEL (hr, it oder pt)
 const TEXTE = {
-  hr:{titel:'Pozivnica za vjenčanje',auf:'Omotnica',dreh:'Pozivnica'},
-  it:{titel:'Invito di nozze',auf:'Busta',dreh:'Invito'},
-  pt:{titel:'Convite de casamento',auf:'Envelope',dreh:'Convite'}
+  hr:{titel:'Pozivnica za vjenčanje',auf:'Kliknite ili dodirnite za otvaranje',dreh:'Kliknite, dodirnite ili povucite za okretanje'},
+  it:{titel:'Invito di nozze',auf:'Clicca o tocca per aprire',dreh:'Clicca, tocca o scorri per girare'},
+  pt:{titel:'Convite de casamento',auf:'Clique ou toque para abrir',dreh:'Clique, toque ou deslize para virar'}
 };
 const [, lang, schluessel] = location.hash.match(/^#(hr|it|pt)-([\w-]{22})$/) || [];
 const T = TEXTE[lang] || TEXTE.it;
@@ -161,12 +158,14 @@ env.onclick = async () => {
   await warte(1050); b.classList.add('gone');
   card.style.transform='none';
   await warte(1000); b.classList.add('ready');
+  card.tabIndex=0; card.focus({preventScroll:true}); hint.textContent=T.dreh;
+  bereit();
   
 };
 // Drehen: tippen, wischen oder ziehen und loslassen
 let winkel=0, start=null;
 const setze = w => inner.style.transform=`rotateY(${w}deg)`;
-const drehe = richtung => setze(winkel += 180*richtung);
+const drehe = richtung => { weg(); setze(winkel += 180*richtung); spaeter(); };
 card.onpointerdown = e => {
   if (e.button) return;
   start={x:e.clientX,t:e.timeStamp,weit:false};
@@ -176,7 +175,7 @@ card.onpointermove = e => {
   if (!start) return;
   const dx=e.clientX-start.x;
   if (Math.abs(dx)>8) start.weit=true;
-  if (start.weit) { inner.style.transition='none'; setze(winkel+Math.max(-180,Math.min(180,dx/card.offsetWidth*180))); }
+  if (start.weit) { weg(); inner.style.transition='none'; setze(winkel+Math.max(-180,Math.min(180,dx/card.offsetWidth*180))); }
 };
 card.onpointerup = e => {
   if (!start) return;
@@ -184,10 +183,10 @@ card.onpointerup = e => {
   inner.style.transition='';
   if (!start.weit) drehe(1);
   else if (Math.abs(dx)>card.offsetWidth*.3 || (schnell && Math.abs(dx)>30)) drehe(Math.sign(dx));
-  else setze(winkel);
+  else { setze(winkel); spaeter(); }
   start=null;
 };
-card.onpointercancel = () => { start=null; inner.style.transition=''; setze(winkel); };
+card.onpointercancel = () => { start=null; inner.style.transition=''; setze(winkel); spaeter(); };
 card.onkeydown = e => {
   if (['Enter',' ','ArrowRight'].includes(e.key)) { e.preventDefault(); drehe(1); }
   if (e.key==='ArrowLeft') drehe(-1);
@@ -214,9 +213,24 @@ async function scharfbild(p){
 function zeige(kasten){
   const d=devicePixelRatio, r=card.getBoundingClientRect(), px=x=>Math.round(x*d)/d+'px';
   Object.assign(kasten.style,{left:px(r.left),top:px(r.top),width:px(r.width),height:px(r.height),visibility:'visible'});
-  card.style.visibility='hidden';
+  card.style.opacity='0';
 }
-function verberge(kasten){ card.style.visibility=''; kasten.style.visibility='hidden'; }
+// Ruhende Karte: scharfes Bild der sichtbaren Seite zeigen
+let bilder=[], uhr, warten, lauf=0;
+function weg(){
+  clearTimeout(uhr); card.style.opacity='';
+  bilder.forEach(k=>k.style.visibility='hidden');
+}
+function spaeter(){
+  clearTimeout(uhr);
+  uhr=setTimeout(()=>{ const k=bilder[Math.abs(winkel/180)%2]; if (k) zeige(k); },800);
+}
+async function bereit(){
+  const nr=++lauf;
+  const neu=[await scharfbild(seiten[0]), await scharfbild(seiten[1])];
+  if (nr!==lauf) return neu.forEach(k=>k.remove());
+  weg(); bilder.forEach(k=>k.remove()); bilder=neu; spaeter();
+}
 async function laden(daten){
   const pdf=await pdfjsLib.getDocument({data:daten,isEvalSupported:false}).promise;
   if (pdf.numPages<2) throw new Error('Die PDF braucht zwei Seiten.');
@@ -230,7 +244,7 @@ async function laden(daten){
     const f=$('.'+seite); f.textContent=''; f.append(c);
     if (nr===1) {
       const r=v.width/v.height;
-      b.style.setProperty('--cw',`min(98vw,${96*r}vh)`);
+      b.style.setProperty('--cw',`min(94vw,${84*r}vh)`);
       b.style.setProperty('--ch',`calc(var(--cw) / ${r})`);
       imUmschlag(0);
     }
@@ -238,7 +252,6 @@ async function laden(daten){
 }
 // Verschlüsselte Karte holen, entschlüsseln und abspielen
 const ausText = t => Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')), z=>z.charCodeAt(0));
-let fertig=null, warten;
 async function abspielen(){
   const status=$('#status');
   try {
@@ -257,24 +270,13 @@ async function abspielen(){
   status.remove();
   await warte(600);
   const flug=anflug(); $('#buehne').style.visibility='visible'; await flug;
-  await warte(PAUSE_VOR_OEFFNEN);
-  await env.onclick();
-  const vorn=await scharfbild(seiten[0]); zeige(vorn);
-  await warte(VORDERSEITE);
-  verberge(vorn); vorn.remove();
-  inner.style.transition=`transform ${DREHDAUER}ms cubic-bezier(.45,0,.25,1)`;
-  drehe(1);
-  await warte(DREHDAUER+100);
-  fertig=await scharfbild(seiten[1]); zeige(fertig);
 }
 // Nach Drehen des Handys oder Größenänderung neu zeichnen
 addEventListener('resize',()=>{
   clearTimeout(warten);
-  warten=setTimeout(async()=>{
-    if (!fertig) return;
-    verberge(fertig); fertig.remove();
-    fertig=await scharfbild(seiten[1]); zeige(fertig);
-  },300);
+  if (!b.classList.contains('ready')) return;
+  weg();
+  warten=setTimeout(bereit,300);
 });
 abspielen();
 </script>
